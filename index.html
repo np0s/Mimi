@@ -102,20 +102,35 @@
             }
 
             // WebSocket connection (same host and port used previously)
+            const clientId = Math.random().toString(36).slice(2) + Date.now().toString(36)
             let ws
             try{
                 ws = new WebSocket('ws://localhost:6767')
                 ws.addEventListener('open', ()=>{ statusEl.textContent = 'Yes' })
                 ws.addEventListener('close', ()=>{ statusEl.textContent = 'Disconnected' })
                 ws.addEventListener('error', ()=>{ statusEl.textContent = 'Error' })
-                ws.addEventListener('message', (ev)=>{ createMessage(ev.data, 'left') })
+                ws.addEventListener('message', (ev)=>{
+                    let data = ev.data
+                    try{
+                        const obj = JSON.parse(ev.data)
+                        // if the server echoes back messages, ignore ones from this client
+                        if(obj.clientId && obj.clientId === clientId) return
+                        if(obj.text) return createMessage(obj.text, 'left')
+                    }catch(err){
+                        // not JSON — just show text
+                        createMessage(data, 'left')
+                    }
+                })
             }catch(e){ statusEl.textContent = 'Unavailable' }
 
             function sendMsg(){
                 const val = input.value.trim()
                 if(!val) return
                 createMessage(val, 'right')
-                if(ws && ws.readyState === WebSocket.OPEN){ ws.send(val) }
+                if(ws && ws.readyState === WebSocket.OPEN){
+                    // send structured message so clients can identify the sender
+                    ws.send(JSON.stringify({clientId, text: val}))
+                }
                 input.value = ''
             }
 
