@@ -1,41 +1,129 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>Chat Terminal</title>
+        <style>
+            :root{
+                --bg:#0b0f13;
+                --panel:#0f1720;
+                --accent:#7c5cff;
+                --muted:#94a3b8;
+                --in-bg:#111827;
+                --out-bg:#0b1220;
+            }
+            html,body{height:100%;margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,'Helvetica Neue',Arial;background:linear-gradient(180deg,#061013 0%, #07121a 100%);color:#e6eef6}
+            .app{
+                height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box
+            }
+            .terminal{
+                width:100%;max-width:900px;height:86vh;background:linear-gradient(180deg,var(--panel),#07101a);border-radius:14px;box-shadow:0 10px 30px rgba(2,6,23,0.7);display:flex;flex-direction:column;overflow:hidden;border:1px solid rgba(255,255,255,0.03)
+            }
+            .term-header{display:flex;align-items:center;gap:12px;padding:14px 18px;background:linear-gradient(90deg,rgba(255,255,255,0.02),transparent);border-bottom:1px solid rgba(255,255,255,0.02)}
+            .dots{display:flex;gap:8px}
+            .dot{width:12px;height:12px;border-radius:50%}
+            .dot.red{background:#ff5f56}
+            .dot.yellow{background:#ffbd2e}
+            .dot.green{background:#27c93f}
+            .title{font-weight:600;color:var(--muted);font-size:14px}
+            .term-body{flex:1;display:flex;flex-direction:column;}
+            .messages{flex:1;padding:20px;overflow:auto;display:flex;flex-direction:column;gap:12px;scroll-behavior:smooth}
+            .msg-row{display:flex;align-items:flex-end;gap:8px}
+            .msg-row.left{justify-content:flex-start}
+            .msg-row.right{justify-content:flex-end}
+            .bubble{max-width:72%;padding:10px 14px;border-radius:14px;position:relative;color:#e6eef6;font-size:14px;line-height:1.35;word-wrap:break-word}
+            .bubble.left{background:linear-gradient(180deg,#0f1724,#0b1320);border:1px solid rgba(255,255,255,0.02);border-bottom-left-radius:4px}
+            .bubble.right{background:linear-gradient(180deg,#2b1558,var(--accent));border:1px solid rgba(255,255,255,0.04);border-bottom-right-radius:4px}
+            .bubble.left:before{content:'';position:absolute;left:-6px;bottom:6px;width:10px;height:10px;background:var(--in-bg);transform:rotate(45deg);box-shadow:rgba(0,0,0,0.2) 1px 1px 0}
+            .bubble.right:before{content:'';position:absolute;right:-6px;bottom:6px;width:10px;height:10px;background:var(--accent);transform:rotate(45deg)}
+            .meta{font-size:12px;color:var(--muted);margin-top:6px}
+            .input-bar{display:flex;padding:12px;border-top:1px solid rgba(255,255,255,0.02);gap:8px;align-items:center}
+            .input{flex:1;background:transparent;border:1px solid rgba(255,255,255,0.04);padding:10px 12px;border-radius:10px;color:inherit;outline:none}
+            .send{background:linear-gradient(90deg,var(--accent),#ff85d3);border:none;color:#051022;padding:10px 14px;border-radius:10px;font-weight:600;cursor:pointer}
+            .hint{font-size:12px;color:var(--muted);padding:8px 18px}
+            @media (max-width:520px){.bubble{max-width:86%}.terminal{height:94vh}}
+        </style>
+    </head>
+    <body>
+        <div class="app">
+            <main class="terminal" role="application" aria-label="Chat terminal">
+                <div class="term-header">
+                    <div class="dots">
+                        <div class="dot red"></div>
+                        <div class="dot yellow"></div>
+                        <div class="dot green"></div>
+                    </div>
+                    <div style="flex:1;display:flex;align-items:center;justify-content:space-between">
+                        <div class="title">Chat — Terminal View</div>
+                        <div style="font-size:12px;color:var(--muted)">Connected: <span id="status">—</span></div>
+                    </div>
+                </div>
 
-<body>
+                <div class="term-body">
+                    <div id="messages" class="messages" aria-live="polite"></div>
+                    <div class="hint">Press Enter to send. Incoming messages appear on the left, yours on the right.</div>
+                    <div class="input-bar">
+                        <input id="msg" class="input" placeholder="Type a message..." aria-label="Message input" />
+                        <button id="sendBtn" class="send">Send</button>
+                    </div>
+                </div>
+            </main>
+        </div>
 
-<h2>WebSocket Chat</h2>
+        <script>
+            const statusEl = document.getElementById('status')
+            const messages = document.getElementById('messages')
+            const input = document.getElementById('msg')
+            const sendBtn = document.getElementById('sendBtn')
 
-<input id="msg" placeholder="Type message">
-<button onclick="sendMsg()">Send</button>
+            function createMessage(text, side = 'left', time = null){
+                const row = document.createElement('div')
+                row.className = 'msg-row ' + side
 
-<ul id="chat"></ul>
+                const bubble = document.createElement('div')
+                bubble.className = 'bubble ' + side
+                bubble.textContent = text
 
-<script>
+                row.appendChild(bubble)
 
-let ws = new WebSocket("ws://localhost:6767")
+                const meta = document.createElement('div')
+                meta.className = 'meta'
+                meta.textContent = time || new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})
 
-ws.onopen = () => {
-    console.log("Connected to server")
-}
+                const container = document.createElement('div')
+                container.style.display = 'flex'
+                container.style.flexDirection = 'column'
+                container.appendChild(row)
+                container.appendChild(meta)
 
-ws.onmessage = (event) => {
+                messages.appendChild(container)
+                messages.scrollTop = messages.scrollHeight
+            }
 
-    let li = document.createElement("li")
-    li.textContent = event.data
+            // WebSocket connection (same host and port used previously)
+            let ws
+            try{
+                ws = new WebSocket('ws://localhost:6767')
+                ws.addEventListener('open', ()=>{ statusEl.textContent = 'Yes' })
+                ws.addEventListener('close', ()=>{ statusEl.textContent = 'Disconnected' })
+                ws.addEventListener('error', ()=>{ statusEl.textContent = 'Error' })
+                ws.addEventListener('message', (ev)=>{ createMessage(ev.data, 'left') })
+            }catch(e){ statusEl.textContent = 'Unavailable' }
 
-    document.getElementById("chat").appendChild(li)
-}
+            function sendMsg(){
+                const val = input.value.trim()
+                if(!val) return
+                createMessage(val, 'right')
+                if(ws && ws.readyState === WebSocket.OPEN){ ws.send(val) }
+                input.value = ''
+            }
 
-function sendMsg(){
+            sendBtn.addEventListener('click', sendMsg)
+            input.addEventListener('keydown', (e)=>{ if(e.key === 'Enter'){ sendMsg(); e.preventDefault(); } })
 
-    let input = document.getElementById("msg")
-
-    ws.send(input.value)
-
-    input.value = ""
-}
-
-</script>
-
-</body>
+            // Example: show a welcome message and sample incoming ping
+            createMessage('Welcome to the chat terminal — messages on the left are incoming.', 'left')
+        </script>
+    </body>
 </html>
