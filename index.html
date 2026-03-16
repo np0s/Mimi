@@ -1,11 +1,12 @@
 <!DOCTYPE html>
 <html>
+
 <body>
 
-<h2>Simple Chat</h2>
+<h2>WebSocket Chat</h2>
 
 <input id="msg" placeholder="Type message">
-<button onclick="send()">Send</button>
+<button onclick="sendMsg()">Send</button>
 
 <ul id="chat"></ul>
 
@@ -13,7 +14,11 @@
 
 let ws = new WebSocket("ws://localhost:6767")
 
-ws.onmessage = function(event){
+ws.onopen = () => {
+    console.log("Connected to server")
+}
+
+ws.onmessage = (event) => {
 
     let li = document.createElement("li")
     li.textContent = event.data
@@ -21,7 +26,7 @@ ws.onmessage = function(event){
     document.getElementById("chat").appendChild(li)
 }
 
-function send(){
+function sendMsg(){
 
     let input = document.getElementById("msg")
 

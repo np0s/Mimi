@@ -7,7 +7,8 @@ async def handler(websocket):
     try:
         async for message in websocket:
             print(f"Received message: {message}")
-            await asyncio.wait([client.send(message) for client in clients if client!=websocket])
+            for client in clients:
+                await client.send(message)
     finally:
         clients.remove(websocket)
 async def main():
